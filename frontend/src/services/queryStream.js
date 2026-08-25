@@ -35,7 +35,8 @@ async function streamQuery(question, { signal, onEvent }) {
 
   if (!response.ok || !response.body) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to ask your question');
+    const message = typeof data.error === 'string' ? data.error : 'Failed to ask your question';
+    throw new Error(message);
   }
 
   const reader = response.body.getReader();

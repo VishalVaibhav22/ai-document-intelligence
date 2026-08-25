@@ -140,6 +140,10 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 - **Tailwind CSS**
 - **Lucide React**
 
+### Infrastructure
+
+- **Docker Compose** — Postgres, Redis, API, processor, and frontend in one command
+
 ---
 
 ## API
@@ -188,16 +192,18 @@ backend/
 │   ├── queue/
 │   ├── utils/
 │   └── validators/
+├── Dockerfile
 ├── processor.js
 └── server.js
 
 frontend/
-└── src/
-    ├── components/
-    ├── context/
-    ├── hooks/
-    ├── pages/
-    └── services/
+├── src/
+│   ├── components/
+│   ├── context/
+│   ├── hooks/
+│   ├── pages/
+│   └── services/
+└── Dockerfile
 
 docs/
 ├── 01-system-architecture.png
@@ -206,20 +212,40 @@ docs/
 ├── 04-tenant-citation-flow.png
 ├── company-document-details.png
 └── company-rag-answer-citations.png
+
+docker-compose.yml
 ```
 
 ---
 
 ## Running Locally
 
-### Requirements
+### Docker (quickest way to start)
+
+Requires Docker and a Gemini API key.
+
+```bash
+cp .env.example .env
+```
+
+Fill in `JWT_SECRET`, `GEMINI_API_KEY`, and a `POSTGRES_PASSWORD` in `.env`, then:
+
+```bash
+docker compose up -d
+```
+
+This starts Postgres (with pgvector), Redis, the API server, the document processor, and the frontend, and applies database migrations automatically. The frontend is at `http://localhost:5173`, the API at `http://localhost:3000`.
+
+### Manual Setup
+
+#### Requirements
 
 - Node.js 20+
 - PostgreSQL with pgvector
 - Redis
 - Gemini API key
 
-### Backend
+#### Backend
 
 ```bash
 cd backend
@@ -255,7 +281,7 @@ Start the document processor in another terminal:
 npm run processor:dev
 ```
 
-### Frontend
+#### Frontend
 
 ```bash
 cd frontend

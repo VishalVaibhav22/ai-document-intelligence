@@ -52,7 +52,7 @@ function Login() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@company.com"
+              placeholder="Enter your email"
               className={inputClasses}
             />
           </div>
@@ -66,7 +66,7 @@ function Login() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
+              placeholder="Enter your password"
               className={inputClasses}
             />
           </div>

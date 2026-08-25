@@ -54,7 +54,7 @@ function Register() {
               required
               value={form.organizationName}
               onChange={updateField('organizationName')}
-              placeholder="Acme Inc"
+              placeholder="Enter your organization name"
               className={inputClasses}
             />
           </div>
@@ -67,7 +67,7 @@ function Register() {
               required
               value={form.name}
               onChange={updateField('name')}
-              placeholder="Jane Doe"
+              placeholder="Enter your name"
               className={inputClasses}
             />
           </div>
@@ -81,7 +81,7 @@ function Register() {
               required
               value={form.email}
               onChange={updateField('email')}
-              placeholder="you@company.com"
+              placeholder="Enter your email"
               className={inputClasses}
             />
           </div>
@@ -96,7 +96,7 @@ function Register() {
               minLength={8}
               value={form.password}
               onChange={updateField('password')}
-              placeholder="At least 8 characters"
+              placeholder="Enter your password"
               className={inputClasses}
             />
           </div>

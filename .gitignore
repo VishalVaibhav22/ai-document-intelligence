@@ -27,8 +27,9 @@ coverage/
 # Locally stored uploaded documents
 uploads/
 
-# AI coding assistant scaffolding (auto-installed skill docs, not project source)
+
 .claude/
 .agents/
 .windsurf/
 skills-lock.json
+

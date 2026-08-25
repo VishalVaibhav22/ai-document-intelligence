@@ -1,4 +1,6 @@
 const express = require('express');
+const cors = require('cors');
+const env = require('./config/env');
 const authRoutes = require('./routes/auth.routes');
 const organizationRoutes = require('./routes/organization.routes');
 const documentRoutes = require('./routes/document.routes');
@@ -8,6 +10,7 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
+app.use(cors({ origin: env.CORS_ORIGIN }));
 app.use(express.json());
 
 app.get('/health', (req, res) => {

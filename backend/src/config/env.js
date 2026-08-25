@@ -25,6 +25,8 @@ const envSchema = z.object({
   MIN_SIMILARITY: z.coerce.number().default(0.5),
 
   REDIS_URL: z.string().default('redis://localhost:6379'),
+
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
 });
 
 const parsed = envSchema.safeParse(process.env);

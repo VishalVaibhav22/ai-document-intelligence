@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// The tenant. Every user belongs to exactly one organization.
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users     User[]
+  documents Document[]
+  queries   Query[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  organizationId String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  documents    Document[]
+  queries      Query[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+model Document {
+  id              String         @id @default(uuid())
+  organizationId  String
+  uploadedById    String
+  title           String
+  storageKey      String
+  mimeType        String
+  sizeBytes       Int
+  status          DocumentStatus @default(UPLOADED)
+  pageCount       Int?
+  chunkCount      Int            @default(0)
+  processingError String?
+  processedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  uploadedBy   User          @relation(fields: [uploadedById], references: [id])
+  chunks       DocumentChunk[]
+
+  @@index([organizationId])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id             String   @id @default(uuid())
+  documentId     String
+  // Denormalized so retrieval queries can filter chunks by tenant directly,
+  // without joining through Document.
+  organizationId String
+  chunkIndex     Int
+  content        String
+  pageNumber     Int?
+  tokenCount     Int
+  createdAt      DateTime @default(now())
+
+  // Generated column for full-text search; managed by a hand-written
+  // migration, not by Prisma.
+  tsv Unsupported("tsvector")?
+
+  // pgvector column; the HNSW index is created by a hand-written migration.
+  embedding Unsupported("vector(768)")?
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([organizationId])
+  @@map("document_chunks")
+}
+
+enum QueryStatus {
+  STREAMING
+  COMPLETED
+  FAILED
+}
+
+model Query {
+  id               String      @id @default(uuid())
+  organizationId   String
+  userId           String
+  question         String
+  answer           String?
+  // Chunk IDs actually cited in the final answer, not just retrieved.
+  sourceChunkIds   String[]
+  promptTokens     Int?
+  completionTokens Int?
+  status           QueryStatus @default(STREAMING)
+  createdAt        DateTime    @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId])
+  @@map("queries")
+}

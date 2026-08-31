@@ -33,7 +33,7 @@ Each organization's documents are isolated using tenant-aware queries.
 
 ## Architecture
 
-<img src="docs/01-system-architecture.png" alt="System Architecture" width="500">
+<img src="docs/01-system-architecture.png" alt="System Architecture" width="350">
 
 The backend has two processes:
 
@@ -46,7 +46,7 @@ Redis/BullMQ connects the two processes, while PostgreSQL + pgvector stores the 
 
 ## Document Processing
 
-<img src="docs/02-document-processing.png" alt="Document Processing" width="500">
+<img src="docs/02-document-processing.png" alt="Document Processing" width="260">
 
 A document is uploaded and saved locally before a BullMQ job is created.
 
@@ -64,7 +64,7 @@ Processing failures move the document to `FAILED`.
 
 ## RAG Query Flow
 
-<img src="docs/03-rag-query-flow.png" alt="RAG Query Flow" width="500">
+<img src="docs/03-rag-query-flow.png" alt="RAG Query Flow" width="260">
 
 When a user asks a question:
 
@@ -87,7 +87,7 @@ I couldn't find that in your documents.
 
 ## Tenant Isolation & Citations
 
-<img src="docs/04-tenant-citation-flow.png" alt="Tenant Isolation and Citation Flow" width="500">
+<img src="docs/04-tenant-citation-flow.png" alt="Tenant Isolation and Citation Flow" width="200">
 
 The organization ID comes from the authenticated user's JWT and is used for tenant-scoped queries.
 
@@ -169,11 +169,11 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 
 ### Document Details
 
-<img src="docs/company-document-details.png" alt="Document Details" width="800">
+<img src="docs/company-document-details.png" alt="Document Details" width="650">
 
 ### RAG Answer + Citations
 
-<img src="docs/company-rag-answer-citations.png" alt="RAG Answer and Citations" width="800">
+<img src="docs/company-rag-answer-citations.png" alt="RAG Answer and Citations" width="650">
 
 ---
 

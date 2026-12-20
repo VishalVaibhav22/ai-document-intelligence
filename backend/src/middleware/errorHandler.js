@@ -10,7 +10,7 @@ function errorHandler(err, req, res, next) {
 
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'File exceeds the 10MB size limit' });
+      return res.status(400).json({ error: 'File exceeds the 4 MB size limit' });
     }
     return res.status(400).json({ error: 'File upload failed' });
   }

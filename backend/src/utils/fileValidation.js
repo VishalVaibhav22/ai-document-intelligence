@@ -1,7 +1,9 @@
 const path = require('path');
 const AppError = require('./AppError');
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+// Vercel rejects function request bodies over 4.5 MB, so uploads are capped
+// a little below that to leave room for the multipart envelope.
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 
 const ALLOWED_TYPES = {
   '.pdf': 'application/pdf',
@@ -23,7 +25,7 @@ function validateUploadedFile(file) {
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    throw new AppError(400, 'File exceeds the 10MB size limit');
+    throw new AppError(400, 'File exceeds the 4 MB size limit');
   }
 
   const extension = path.extname(file.originalname).toLowerCase();

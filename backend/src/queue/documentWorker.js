@@ -1,6 +1,7 @@
 const { Worker, UnrecoverableError } = require('bullmq');
 const { getRedisConnection } = require('../config/redis');
-const { processDocument, failDocument } = require('../services/documentProcessing.service');
+const { processDocument, failDocument, GENERIC_FAILURE_MESSAGE } = require('../services/documentProcessing.service');
+const PermanentError = require('../utils/PermanentError');
 const { QUEUE_NAME } = require('./documentQueue');
 
 function createDocumentWorker() {
@@ -12,14 +13,17 @@ function createDocumentWorker() {
       try {
         await processDocument(documentId, organizationId);
       } catch (err) {
-        const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-        const isUnrecoverable = err instanceof UnrecoverableError;
-
         // Permanent failures already set a specific error message inside
-        // processDocument. Transient ones only get marked FAILED once
-        // every retry attempt has been used up.
-        if (!isUnrecoverable && isLastAttempt) {
-          await failDocument(documentId, 'This document could not be processed. Please try again later.');
+        // processDocument; UnrecoverableError tells BullMQ not to retry.
+        if (err instanceof PermanentError) {
+          throw new UnrecoverableError(err.message);
+        }
+
+        // Transient failures only get marked FAILED once every retry
+        // attempt has been used up.
+        const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        if (isLastAttempt) {
+          await failDocument(documentId, GENERIC_FAILURE_MESSAGE);
         }
 
         throw err;

@@ -8,6 +8,9 @@ export default defineConfig({
     seed: "node prisma/seed.js",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // CLI commands (migrate, studio) need a direct, non-pooled connection.
+    // Neon's Vercel integration provides it as DATABASE_URL_UNPOOLED; the
+    // app itself connects through the pooled DATABASE_URL.
+    url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
   },
 });

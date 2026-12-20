@@ -2,18 +2,23 @@ require('dotenv/config');
 const app = require('./src/app');
 const env = require('./src/config/env');
 const prisma = require('./src/db/prisma');
-const { documentQueue } = require('./src/queue/documentQueue');
-const { getRedisConnection } = require('./src/config/redis');
 
+// Long-running server entry point (local dev, Docker). On Vercel the app is
+// served by api/index.js instead and this file is not used.
 const server = app.listen(env.PORT, () => {
-  console.log(`Server is running on port ${env.PORT}`);
+  const mode = env.REDIS_URL ? 'queued (BullMQ worker)' : 'inline';
+  console.log(`Server is running on port ${env.PORT} — document processing: ${mode}`);
 });
 
 async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down API server...`);
   server.close(async () => {
-    await documentQueue.close();
-    await getRedisConnection().quit();
+    if (env.REDIS_URL) {
+      const { documentQueue } = require('./src/queue/documentQueue');
+      const { getRedisConnection } = require('./src/config/redis');
+      await documentQueue.close();
+      await getRedisConnection().quit();
+    }
     await prisma.$disconnect();
     process.exit(0);
   });

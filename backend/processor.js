@@ -1,4 +1,13 @@
 require('dotenv/config');
+const env = require('./src/config/env');
+
+// The standalone worker only makes sense in queue mode. Without REDIS_URL
+// the API processes uploads itself, so there is nothing for this to do.
+if (!env.REDIS_URL) {
+  console.error('processor.js needs REDIS_URL. Without it, the API server processes documents inline.');
+  process.exit(1);
+}
+
 const prisma = require('./src/db/prisma');
 const { getRedisConnection } = require('./src/config/redis');
 const { createDocumentWorker } = require('./src/queue/documentWorker');

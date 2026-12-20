@@ -5,7 +5,8 @@ import { uploadDocument } from '../../services/documents';
 import Button from '../common/Button';
 import ErrorBanner from '../common/ErrorBanner';
 
-const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+// Matches the backend limit, which sits under Vercel's 4.5 MB request cap.
+const MAX_SIZE_BYTES = 4 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['.pdf', '.txt'];
 
 function isAllowedFile(file) {
@@ -40,7 +41,7 @@ function UploadModal({ onClose }) {
       return;
     }
     if (selected.size > MAX_SIZE_BYTES) {
-      setValidationError('File exceeds the 10 MB size limit.');
+      setValidationError('File exceeds the 4 MB size limit.');
       return;
     }
     setValidationError('');
@@ -77,7 +78,7 @@ function UploadModal({ onClose }) {
           >
             <Upload size={28} className="mx-auto mb-3 text-ink-light" />
             <p className="text-sm text-ink mb-1">Drop a PDF or TXT file here</p>
-            <p className="text-xs text-ink-light mb-4">Maximum size: 10 MB</p>
+            <p className="text-xs text-ink-light mb-4">Maximum size: 4 MB</p>
             <Button variant="secondary" onClick={() => inputRef.current?.click()}>
               Choose file
             </Button>

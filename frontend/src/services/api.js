@@ -1,4 +1,7 @@
-const API_URL = import.meta.env.VITE_API_URL;
+// Empty by default, so requests go to the same origin: /api on Vercel, and
+// the Vite dev proxy locally. Set VITE_API_URL only to call an API hosted
+// on a different domain.
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 // Wraps fetch with the API base URL, the auth header, and JSON handling.
 // A 401 on an authenticated request means the session is no longer valid.

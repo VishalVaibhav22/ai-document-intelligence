@@ -10,13 +10,17 @@ Instead of sending whole documents to an LLM, the system follows:
 
 Each organization's documents are isolated using tenant-aware queries.
 
+Runs as a single Vercel project (static React frontend + one serverless Express function, backed by Neon Postgres) or locally with Docker Compose.
+
+<img src="docs/demo-rag-answer-citations.png" alt="DocIntel answering a question with page-level citations" width="750">
+
 ---
 
 ## Features
 
 - Multi-tenant organizations and JWT authentication
-- PDF/TXT document upload
-- Background document processing with BullMQ + Redis
+- PDF/TXT document upload (up to 4 MB)
+- Background document processing: inline after the upload response on Vercel (`waitUntil`), or a BullMQ + Redis worker when `REDIS_URL` is set
 - PDF text extraction and page-aware chunking
 - Gemini embeddings with PostgreSQL + pgvector
 - Semantic vector search
@@ -35,12 +39,18 @@ Each organization's documents are isolated using tenant-aware queries.
 
 <img src="docs/01-system-architecture.png" alt="System Architecture" width="350">
 
-The backend has two processes:
+The backend can run in two modes, chosen by whether `REDIS_URL` is set:
 
-- **API Server** — authentication, documents, retrieval, RAG, citations, and SSE
-- **Document Processor** — extraction, chunking, embeddings, and document processing
+- **Inline mode (Vercel, default)**: the API accepts the upload, responds `202`, and processes the document in the same function invocation using `waitUntil`. No Redis or worker process is needed.
+- **Queue mode (Docker)**: the **API Server** enqueues a BullMQ job and a separate **Document Processor** handles extraction, chunking and embeddings, with retries and backoff.
 
-Redis/BullMQ connects the two processes, while PostgreSQL + pgvector stores the application data and vectors.
+PostgreSQL + pgvector stores the application data, the uploaded file bytes, and the vectors.
+
+### Vercel deployment
+
+<img src="docs/05-vercel-deployment.png" alt="Vercel Deployment Architecture" width="650">
+
+The React build is served from Vercel's CDN, and every `/api/*` request is rewritten to a single serverless function ([api/index.js](api/index.js)) that runs the same Express app. Because both share one domain, there is no CORS setup and the demo has one URL.
 
 ---
 
@@ -48,7 +58,7 @@ Redis/BullMQ connects the two processes, while PostgreSQL + pgvector stores the 
 
 <img src="docs/02-document-processing.png" alt="Document Processing" width="260">
 
-A document is uploaded and saved locally before a BullMQ job is created.
+A document is uploaded and its bytes are stored in Postgres (`document_files`), so no persistent disk is needed. Processing then starts, either inline or through a BullMQ job.
 
 The processor then:
 
@@ -125,7 +135,8 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 - **PostgreSQL** — main database
 - **Prisma** — database access
 - **pgvector** — vector storage and similarity search
-- **Redis + BullMQ** — background document processing
+- **Redis + BullMQ** — optional background worker (Docker / long-running servers)
+- **@vercel/functions** — `waitUntil` for inline processing on Vercel
 - **Gemini** — embeddings and LLM generation
 - **pdfjs-dist** — PDF text extraction
 - **Multer** — file uploads
@@ -142,6 +153,8 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 
 ### Infrastructure
 
+- **Vercel** — static frontend + serverless API function
+- **Neon** — serverless Postgres with pgvector
 - **Docker Compose** — Postgres, Redis, API, processor, and frontend in one command
 
 ---
@@ -167,6 +180,10 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 
 ## Screenshots
 
+### Documents
+
+<img src="docs/demo-documents-list.png" alt="Documents list" width="650">
+
 ### Document Details
 
 <img src="docs/company-document-details.png" alt="Document Details" width="650">
@@ -180,6 +197,9 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 ## Project Structure
 
 ```text
+api/
+└── index.js          # Vercel serverless entry → Express app
+
 backend/
 ├── prisma/
 ├── src/
@@ -189,7 +209,7 @@ backend/
 │   ├── middleware/
 │   ├── routes/
 │   ├── services/
-│   ├── queue/
+│   ├── queue/        # dispatch.js picks inline vs BullMQ
 │   ├── utils/
 │   └── validators/
 ├── Dockerfile
@@ -210,11 +230,48 @@ docs/
 ├── 02-document-processing.png
 ├── 03-rag-query-flow.png
 ├── 04-tenant-citation-flow.png
+├── 05-vercel-deployment.png
 ├── company-document-details.png
-└── company-rag-answer-citations.png
+├── company-rag-answer-citations.png
+├── demo-documents-list.png
+├── demo-rag-answer-citations.png
+└── sample-documents/  # fictional handbook PDF for demos
 
 docker-compose.yml
+vercel.json
 ```
+
+---
+
+## Deploy to Vercel
+
+You need a GitHub repo of this project, a [Vercel](https://vercel.com) account, and a [Gemini API key](https://aistudio.google.com/apikey).
+
+1. **Import the repo** in Vercel (*Add New → Project*). Keep the **Root Directory** as the repo root; [vercel.json](vercel.json) already sets the install command, build command, output folder and `/api` rewrites.
+2. **Add a database.** In the project, open *Storage → Create Database → Neon* (free tier) and connect it. This sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (used for migrations). pgvector is available on Neon and is enabled by the migrations.
+3. **Add environment variables** (*Settings → Environment Variables*):
+
+   | Name | Value |
+   |---|---|
+   | `JWT_SECRET` | a long random string |
+   | `GEMINI_API_KEY` | your Gemini API key |
+
+   Leave `REDIS_URL` and `VITE_API_URL` unset.
+4. **Deploy.** The build compiles the frontend and runs `prisma migrate deploy` against Neon.
+5. **(Optional) Seed a demo login.** Locally, with `DATABASE_URL` pointing at your Neon database:
+
+   ```bash
+   cd backend
+   npm run prisma:seed   # creates demo@example.com / password123
+   ```
+
+Then open the deployment URL, sign in, upload [docs/sample-documents/brightpath-employee-handbook.pdf](docs/sample-documents/brightpath-employee-handbook.pdf) and ask, for example:
+
+- *"How many annual leave days does a full-time employee get, and how many can be carried forward?"*
+- *"What does ERR_4021 mean?"* (exact-term match through keyword search)
+- *"What is the capital of France?"* (returns the "couldn't find" answer)
+
+**Limits on Vercel:** uploads are capped at 4 MB (Vercel's request body limit is 4.5 MB), and document processing must finish within the function's 60-second limit, which is plenty for typical PDFs.
 
 ---
 
@@ -242,8 +299,8 @@ This starts Postgres (with pgvector), Redis, the API server, the document proces
 
 - Node.js 20+
 - PostgreSQL with pgvector
-- Redis
 - Gemini API key
+- Redis (optional; only for the BullMQ worker)
 
 #### Backend
 
@@ -258,7 +315,8 @@ Create `.env` from `.env.example` and configure:
 DATABASE_URL=...
 JWT_SECRET=...
 GEMINI_API_KEY=...
-REDIS_URL=redis://localhost:6379
+# optional: set it to use the BullMQ worker instead of inline processing
+# REDIS_URL=redis://localhost:6379
 ```
 
 Run Prisma:
@@ -275,7 +333,7 @@ Start the API server:
 npm run dev
 ```
 
-Start the document processor in another terminal:
+Without `REDIS_URL`, the API processes uploads itself (same as on Vercel). If you set `REDIS_URL`, start the document processor in another terminal:
 
 ```bash
 npm run processor:dev
@@ -289,11 +347,7 @@ npm install
 npm run dev
 ```
 
-Set:
-
-```env
-VITE_API_URL=http://localhost:3000
-```
+The Vite dev server proxies `/api` to `http://localhost:3000`, so no frontend env is needed. Set `VITE_API_URL` only if the API is on another domain.
 
 ---
 

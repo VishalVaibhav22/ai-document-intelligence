@@ -1,15 +1,16 @@
 const crypto = require('crypto');
 const prisma = require('../db/prisma');
 const AppError = require('../utils/AppError');
-const storage = require('./storage.service');
 const { validateUploadedFile } = require('../utils/fileValidation');
-const { documentQueue, enqueueDocumentProcessing } = require('../queue/documentQueue');
+const { dispatchDocumentProcessing } = require('../queue/dispatch');
 
 async function uploadDocument(organizationId, userId, file) {
   const extension = validateUploadedFile(file);
 
   const documentId = crypto.randomUUID();
-  const storageKey = storage.saveFile(organizationId, documentId, extension, file.buffer);
+  // The key only records where the file belongs and its extension; the bytes
+  // themselves are stored in document_files alongside the document row.
+  const storageKey = `${organizationId}/${documentId}${extension}`;
 
   const document = await prisma.document.create({
     data: {
@@ -21,10 +22,11 @@ async function uploadDocument(organizationId, userId, file) {
       mimeType: file.mimetype,
       sizeBytes: file.size,
       status: 'UPLOADED',
+      file: { create: { data: file.buffer } },
     },
   });
 
-  await enqueueDocumentProcessing(documentId, organizationId);
+  await dispatchDocumentProcessing(documentId, organizationId);
 
   return document;
 }
@@ -69,11 +71,10 @@ async function deleteDocument(organizationId, documentId) {
     throw new AppError(404, 'Document not found');
   }
 
-  // Chunks are removed by the database cascade on Document deletion. If a
-  // job for this document is still queued, the worker checks whether the
-  // document still exists and simply skips it.
+  // Chunks and the stored file are removed by the database cascade on
+  // Document deletion. If a job for this document is still queued, the
+  // worker checks whether the document still exists and simply skips it.
   await prisma.document.delete({ where: { id: documentId } });
-  storage.deleteFile(document.storageKey);
 }
 
 async function retryDocument(organizationId, documentId) {
@@ -94,13 +95,7 @@ async function retryDocument(organizationId, documentId) {
     data: { status: 'UPLOADED', processingError: null },
   });
 
-  // The old job (completed or failed) keeps the same jobId as the document,
-  // so it has to be removed before a fresh one can be queued in its place.
-  const existingJob = await documentQueue.getJob(documentId);
-  if (existingJob) {
-    await existingJob.remove().catch(() => {});
-  }
-  await enqueueDocumentProcessing(documentId, organizationId);
+  await dispatchDocumentProcessing(documentId, organizationId, { replaceExisting: true });
 
   return updated;
 }

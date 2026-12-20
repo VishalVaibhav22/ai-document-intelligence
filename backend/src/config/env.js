@@ -24,16 +24,24 @@ const envSchema = z.object({
   CONTEXT_TOKEN_BUDGET: z.coerce.number().default(4000),
   MIN_SIMILARITY: z.coerce.number().default(0.5),
 
-  REDIS_URL: z.string().default('redis://localhost:6379'),
+  // Optional. When set, uploads are processed by a separate BullMQ worker
+  // (processor.js). When unset (e.g. on Vercel), they are processed inline
+  // by the API itself, so no Redis is needed.
+  REDIS_URL: z.string().optional(),
 
+  // Only needed when the frontend is served from a different origin than
+  // the API (local dev without the Vite proxy, Docker). On Vercel both are
+  // on the same domain.
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
-  process.exit(1);
+  const fields = JSON.stringify(parsed.error.flatten().fieldErrors);
+  console.error('Invalid environment variables:', fields);
+  // Thrown rather than process.exit so serverless platforms log the reason.
+  throw new Error(`Invalid environment variables: ${fields}`);
 }
 
 module.exports = parsed.data;

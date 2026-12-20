@@ -61,9 +61,22 @@ model Document {
   organization Organization @relation(fields: [organizationId], references: [id])
   uploadedBy   User          @relation(fields: [uploadedById], references: [id])
   chunks       DocumentChunk[]
+  file         DocumentFile?
 
   @@index([organizationId])
   @@map("documents")
+}
+
+// The original uploaded bytes, kept in their own table so listing documents
+// never loads file contents. Stored in Postgres rather than on local disk
+// because serverless hosts (Vercel) have no persistent filesystem.
+model DocumentFile {
+  documentId String @id
+  data       Bytes
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_files")
 }
 
 model DocumentChunk {

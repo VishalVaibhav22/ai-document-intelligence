@@ -50,7 +50,14 @@ PostgreSQL + pgvector stores the application data, the uploaded file bytes, and 
 
 <img src="docs/05-vercel-deployment.png" alt="Vercel Deployment Architecture" width="650">
 
-The React build is served from Vercel's CDN, and every `/api/*` request is rewritten to a single serverless function ([api/index.js](api/index.js)) that runs the same Express app. Because both share one domain, there is no CORS setup and the demo has one URL.
+[vercel.json](vercel.json) defines two [Vercel services](https://vercel.com/docs/services) in one project:
+
+| Service | Root | Framework | Public path |
+|---|---|---|---|
+| `frontend` | `frontend/` | Vite | `/` (everything not matched below; client-side routes fall back to `index.html`) |
+| `backend` | `backend/` | Express (entrypoint `src/app.js`) | `/api/*` and `/health` |
+
+The backend receives the original path (`/api/documents`), so the Express routes are unchanged. The browser calls `/api` on the same domain, so there is no CORS setup and the demo has one URL. The services don't call each other server-to-server, so no service bindings are needed.
 
 ---
 
@@ -197,9 +204,6 @@ DocIntel combines both retrieval methods using Reciprocal Rank Fusion (RRF) inst
 ## Project Structure
 
 ```text
-api/
-└── index.js          # Vercel serverless entry → Express app
-
 backend/
 ├── prisma/
 ├── src/
@@ -247,7 +251,7 @@ vercel.json
 
 You need a GitHub repo of this project, a [Vercel](https://vercel.com) account, and a [Gemini API key](https://aistudio.google.com/apikey).
 
-1. **Import the repo** in Vercel (*Add New → Project*). Keep the **Root Directory** as the repo root; [vercel.json](vercel.json) already sets the install command, build command, output folder and `/api` rewrites.
+1. **Import the repo** in Vercel (*Add New → Project*). Keep the **Root Directory** as the repo root; [vercel.json](vercel.json) defines the `frontend` and `backend` services and their routing.
 2. **Add a database.** In the project, open *Storage → Create Database → Neon* (free tier) and connect it. This sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (used for migrations). pgvector is available on Neon and is enabled by the migrations.
 3. **Add environment variables** (*Settings → Environment Variables*):
 
@@ -257,13 +261,14 @@ You need a GitHub repo of this project, a [Vercel](https://vercel.com) account, 
    | `GEMINI_API_KEY` | your Gemini API key |
 
    Leave `REDIS_URL` and `VITE_API_URL` unset.
-4. **Deploy.** The build compiles the frontend and runs `prisma migrate deploy` against Neon.
-5. **(Optional) Seed a demo login.** Locally, with `DATABASE_URL` pointing at your Neon database:
+4. **Create the tables.** Once, and again after any schema change, run the migrations from your machine against Neon (copy the connection strings from the Neon dashboard or *Settings → Environment Variables*):
 
    ```bash
    cd backend
-   npm run prisma:seed   # creates demo@example.com / password123
+   DATABASE_URL="<neon pooled url>" DATABASE_URL_UNPOOLED="<neon direct url>" npm run prisma:deploy
+   DATABASE_URL="<neon pooled url>" npm run prisma:seed   # optional: demo@example.com / password123
    ```
+5. **Deploy.** Vercel builds both services; the backend's `postinstall` generates the Prisma client.
 
 Then open the deployment URL, sign in, upload [docs/sample-documents/brightpath-employee-handbook.pdf](docs/sample-documents/brightpath-employee-handbook.pdf) and ask, for example:
 

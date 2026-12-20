@@ -3,8 +3,9 @@ const app = require('./src/app');
 const env = require('./src/config/env');
 const prisma = require('./src/db/prisma');
 
-// Long-running server entry point (local dev, Docker). On Vercel the app is
-// served by api/index.js instead and this file is not used.
+// Long-running server entry point (local dev, Docker). On Vercel the
+// "backend" service uses src/app.js as its entrypoint (see vercel.json), so
+// this file is not used there.
 const server = app.listen(env.PORT, () => {
   const mode = env.REDIS_URL ? 'queued (BullMQ worker)' : 'inline';
   console.log(`Server is running on port ${env.PORT} — document processing: ${mode}`);
